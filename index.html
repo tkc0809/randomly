@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171923">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>ランダム音声プレイヤー</title>
+<style>
+:root{color-scheme:dark;--bg:#10121a;--panel:#1b1e2a;--panel2:#25293a;--line:#373c50;--text:#f4f5fb;--muted:#aeb4c8;--accent:#9b8cff;--good:#70d6ad;--danger:#ff8c9a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px calc(24px + env(safe-area-inset-bottom));}
+header{padding:18px 2px 10px}h1{font-size:22px;margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}.sub{color:var(--muted);font-size:12px}
+nav{display:flex;gap:7px;overflow:auto;padding:10px 0 14px;position:sticky;top:0;background:var(--bg);z-index:3}
+nav button{white-space:nowrap;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+nav button.active{background:var(--accent);color:#151323;border-color:var(--accent);font-weight:700}
+section{display:none}section.active{display:block}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.muted{color:var(--muted)}button,.filelabel{border:0;border-radius:11px;background:var(--panel2);color:var(--text);padding:11px 13px;font:inherit}button.primary{background:var(--accent);color:#171329;font-weight:700}button.danger{color:var(--danger)}button:disabled{opacity:.4}
+select,input[type=text],input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px;font:inherit;min-width:0}
+select{max-width:100%}input[type=range]{width:100%;accent-color:var(--accent)}input[type=number]{width:76px;text-align:right}
+label{font-size:13px;color:var(--muted)}.track{padding:10px 0;border-bottom:1px solid var(--line)}.track:last-child{border:0}
+.trackname{overflow-wrap:anywhere;flex:1;min-width:120px}.small{font-size:12px}.pill{border-radius:30px;background:var(--panel2);padding:5px 9px;font-size:12px;color:var(--muted)}
+.groupgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.groupbtn{padding:10px 4px;text-align:center}.groupbtn.selected{outline:2px solid var(--accent)}
+.dest{padding:12px 0;border-bottom:1px solid var(--line)}.dest:last-child{border:0}.desttop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.progress{height:5px;background:var(--panel2);border-radius:8px;overflow:hidden;margin:12px 0}.progress>div{height:100%;background:var(--accent);width:0}
+.notice{color:var(--muted);font-size:12px;line-height:1.55}.status{color:var(--good);font-size:13px}.warning{color:#ffd18a}
+audio{width:100%;margin-top:12px}.empty{color:var(--muted);text-align:center;padding:20px 5px}
+@media(min-width:700px){body{max-width:760px;margin:auto}.groupgrid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>ランダム音声プレイヤー</h1><div class="sub">音声はこの端末内に保存されます。初回は音声ファイルを取り込んでください。</div></header>
+<nav>
+<button class="active" data-tab="play">再生</button><button data-tab="library">音声管理</button><button data-tab="prob">確率設定</button><button data-tab="groups">グループ</button>
+</nav>
+
+<section id="play" class="active">
+ <div class="panel">
+  <div class="row between"><div><div class="sub">現在の設定</div><select id="playProfile"></select></div><div class="pill" id="playState">停止中</div></div>
+  <div style="margin:18px 0 5px" class="sub">現在のグループ</div><div class="row between"><strong id="currentGroup" style="font-size:28px">A</strong><span class="muted small" id="trackCount">0曲</span></div>
+  <div id="currentTrack" class="muted small" style="overflow-wrap:anywhere;margin-top:7px">再生する音声がありません</div>
+  <audio id="audio" controls playsinline></audio>
+  <div class="row" style="margin-top:12px"><button class="primary" id="startBtn">Aからランダム再生</button><button id="stopBtn">停止</button><button id="nextBtn">次の音声へ</button></div>
+  <div class="progress"><div id="progress"></div></div>
+  <div class="notice">音声が終わると、選択中の設定に従って次のグループへ移動します。同じ音声が再び選ばれることもあります。bの音声終了後は自動停止します。</div>
+ </div>
+ <div class="panel"><h2>グループから手動再生</h2><div class="notice" style="margin-bottom:10px">Aから開始する通常再生とは別に、グループを選んでその中の音声を再生できます。cもここから再生できます。</div><div id="playGroups" class="groupgrid"></div></div>
+</section>
+
+<section id="library">
+ <div class="panel">
+  <h2>音声ファイルを取り込む</h2>
+  <div class="row"><label class="filelabel" for="fileInput">ファイルを選択</label><input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.aiff,.caf,.ogg,.flac" multiple style="max-width:100%"></div>
+  <div class="row" style="margin-top:12px"><label>取り込み先</label><select id="importGroup"></select><button class="primary" id="importBtn">選択した音声を保存</button></div>
+  <p class="notice">iPhoneでは「ファイル」アプリから音声を選択してください。複数ファイルをまとめて取り込めます。保存先はこのブラウザ内です。</p>
+  <div id="importStatus" class="status"></div>
+ </div>
+ <div class="panel"><div class="row between"><h2 style="margin:0">登録済み音声</h2><span class="pill" id="totalCount">0曲</span></div><div class="row" style="margin:12px 0"><label>表示グループ</label><select id="libraryGroup"></select><button id="deleteGroupBtn" class="danger">このグループの音声を全削除</button></div><div id="trackList"></div></div>
+</section>
+
+<section id="prob">
+ <div class="panel">
+  <h2>再生確率の編集</h2>
+  <div class="row"><label>編集する設定</label><select id="editProfile"></select></div>
+  <p class="notice">各グループから次に進む先の確率を設定します。1行の合計は必ず100％です。スライダーまたは数値入力で変更できます。変更時は他の行き先を比例調整します。</p>
+  <div class="row" style="margin:10px 0"><label>出発グループ</label><select id="sourceGroup"></select><span class="pill" id="rowSum">合計 100%</span></div>
+  <div id="probEditor"></div>
+  <div class="row between" style="margin-top:12px"><button id="resetProfile">この設定を初期値に戻す</button><button class="primary" id="saveProb">保存</button></div>
+  <div id="probStatus" class="status" style="margin-top:9px"></div>
+ </div>
+</section>
+
+<section id="groups">
+ <div class="panel"><h2>グループ名の変更</h2><p class="notice">内部IDは固定されるため、名前を変更しても音声や確率のつながりは維持されます。</p><div id="groupEditor"></div></div>
+ <div class="panel"><h2>仕様メモ</h2><div class="notice">・A〜Z、a、b、cの29グループを用意しています。<br>・bは最終グループです。<br>・cは他グループと接続しない独立グループです。<br>・設定1〜5は個別に保存されます。設定2〜5の初期値は設定1のコピーです。</div></div>
+</section>
+
+<script>
+const IDS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ","a","b","c"];
+const DB_NAME="random-audio-player-db", DB_VERSION=1, STORE="tracks";
+const $=id=>document.getElementById(id);
+let db, tracks=[], selectedImport="A", currentId=null, currentGroupId="A", objectUrl=null, isRunning=false;
+const defaultNames=Object.fromEntries(IDS.map(x=>[x,x]));
+let names=JSON.parse(localStorage.getItem("rap_names")||"null")||defaultNames;
+const common={
+ A:{B:100},B:{C:100},C:{D:25,E:25,F:25,G:25},
+ D:{H:100},E:{I:100},F:{J:100},G:{K:100}
+};
+const profile1={
+ ...structuredClone(common),
+ H:{L:45,P:50,T:5},L:{H:76,Y:8,Z:8,a:8},P:{b:100},T:{L:50,P:50},
+ I:{M:45,Q:50,U:5},M:{I:76,X:8,Z:8,a:8},Q:{b:100},U:{M:50,Q:50},
+ J:{N:45,R:50,V:5},N:{J:76,X:8,Y:8,a:8},R:{b:100},V:{N:50,R:50},
+ K:{O:45,S:50,W:5},O:{K:76,X:8,Y:8,Z:8},S:{b:100},W:{O:50,S:50},
+ X:{H:100},Y:{I:100},Z:{J:100},a:{K:100}
+};
+let profiles=JSON.parse(localStorage.getItem("rap_profiles")||"null");
+if(!profiles){profiles=Array.from({length:5},(_,i)=>structuredClone(profile1));localStorage.setItem("rap_profiles",JSON.stringify(profiles));}
+function persist(){localStorage.setItem("rap_profiles",JSON.stringify(profiles));localStorage.setItem("rap_names",JSON.stringify(names));}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"id",autoIncrement:true});s.createIndex("groupId","groupId");}};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function allTracks(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function putTrack(t){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,"readwrite").objectStore(STORE).add(t);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function deleteTrack(id){return new Promise((resolve,reject)=>{const r=db.transaction(STORE,"readwrite").objectStore(STORE).delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
+function deleteGroupTracks(g){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite"),s=tx.objectStore(STORE),r=s.index("groupId").openCursor(IDBKeyRange.only(g));r.onsuccess=()=>{const c=r.result;if(c){c.delete();c.continue();}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
+function groupLabel(id){return names[id]||id;}
+function count(g){return tracks.filter(t=>t.groupId===g).length;}
+function refreshSelect(el, includeAll=false){el.innerHTML="";if(includeAll){let o=document.createElement("option");o.value="";o.textContent="すべて";el.append(o);}IDS.forEach(id=>{let o=document.createElement("option");o.value=id;o.textContent=groupLabel(id);el.append(o);});}
+function render(){tracks.sort((a,b)=>a.name.localeCompare(b.name,"ja"));$("totalCount").textContent=tracks.length+"曲";$("trackCount").textContent=count(currentGroupId)+"曲";
+ ["importGroup","libraryGroup","sourceGroup"].forEach(id=>{const old=$(id).value;refreshSelect($(id));if(IDS.includes(old))$(id).value=old;});
+ $("playProfile").innerHTML=$("editProfile").innerHTML=Array.from({length:5},(_,i)=>`<option value="${i}">設定${i+1}</option>`).join("");
+ renderGroups();renderTracks();renderGroupNames();renderProb();
+}
+function renderGroups(){let html="";IDS.forEach(id=>{html+=`<button class="groupbtn ${id===currentGroupId?'selected':''}" data-g="${id}">${esc(groupLabel(id))}<br><span class="small muted">${count(id)}曲</span></button>`;});$("playGroups").innerHTML=html;$("playGroups").querySelectorAll("button").forEach(b=>b.onclick=()=>playGroup(b.dataset.g));}
+function renderTracks(){let g=$("libraryGroup").value||"A";let arr=tracks.filter(t=>t.groupId===g);$("trackList").innerHTML=arr.length?arr.map(t=>`<div class="track row"><div class="trackname">${esc(t.name)}</div><button data-play="${t.id}">再生</button><button class="danger" data-del="${t.id}">削除</button></div>`).join(""):'<div class="empty">このグループには音声がありません</div>';$("trackList").querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>playTrack(Number(b.dataset.play),false));$("trackList").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{await deleteTrack(Number(b.dataset.del));await reload();});}
+function renderGroupNames(){$("groupEditor").innerHTML=IDS.map(id=>`<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line)"><label style="width:55px">${id}</label><input type="text" maxlength="24" data-name="${id}" value="${esc(groupLabel(id))}" style="flex:1"></div>`).join("");$("groupEditor").querySelectorAll("[data-name]").forEach(i=>i.onchange=()=>{names[i.dataset.name]=i.value.trim()||i.dataset.name;persist();render();});}
+function renderProb(){const p=Number($("editProfile").value||0),src=$("sourceGroup").value||"A";const row=profiles[p][src]||{};const dests=Object.keys(row);if(!dests.length){$("probEditor").innerHTML='<div class="empty">このグループからの遷移は設定されていません（独立または最終グループ）</div>';$("rowSum").textContent="遷移なし";return;}
+ $("probEditor").innerHTML=dests.map(d=>`<div class="dest"><div class="desttop"><strong>${esc(groupLabel(d))}</strong><div class="row"><input type="number" min="0" max="100" step="1" data-num="${d}" value="${row[d]}"><span class="small muted">%</span></div></div><input type="range" min="0" max="100" step="1" data-range="${d}" value="${row[d]}"></div>`).join("");
+ $("probEditor").querySelectorAll("[data-num],[data-range]").forEach(el=>el.oninput=()=>{let d=el.dataset.num||el.dataset.range;adjustRow(p,src,d,Number(el.value));const row=profiles[p][src];Object.keys(row).forEach(k=>{const n=$("probEditor").querySelector(`[data-num="${k}"]`),r=$("probEditor").querySelector(`[data-range="${k}"]`);if(n)n.value=row[k];if(r)r.value=row[k];});$("rowSum").textContent="合計 "+Object.values(row).reduce((a,b)=>a+b,0)+"%";});
+ $("rowSum").textContent="合計 "+dests.reduce((s,d)=>s+Number(row[d]),0)+"%";
+}
+function adjustRow(p,src,changed,value){let row=profiles[p][src],ds=Object.keys(row);value=Math.max(0,Math.min(100,Math.round(value)));if(ds.length===1){row[changed]=100;return;}let rest=100-value,others=ds.filter(d=>d!==changed),old=others.reduce((s,d)=>s+row[d],0);row[changed]=value;if(old===0){let each=Math.floor(rest/others.length);others.forEach((d,i)=>row[d]=i===others.length-1?rest-each*(others.length-1):each);}else{let assigned=0;others.forEach((d,i)=>{let n=i===others.length-1?rest-assigned:Math.round(rest*row[d]/old);row[d]=n;assigned+=n;});}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function reload(){tracks=await allTracks();render();}
+function findTrack(id){return tracks.find(t=>t.id===id);}
+async function playTrack(id,randomFlow=true){let t=findTrack(id);if(!t)return;currentId=id;currentGroupId=t.groupId;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(t.blob);$("audio").src=objectUrl;$("currentGroup").textContent=groupLabel(t.groupId);$("currentTrack").textContent=t.name;$("playState").textContent="再生中";isRunning=randomFlow;renderGroups();try{await $("audio").play();}catch(e){$("playState").textContent="再生準備完了（再生ボタンを押してください）";}}
+async function playGroup(g){let arr=tracks.filter(t=>t.groupId===g);if(!arr.length){alert(groupLabel(g)+"には音声がありません");return;}currentGroupId=g;await playTrack(arr[Math.floor(Math.random()*arr.length)].id,false);}
+async function start(){let arr=tracks.filter(t=>t.groupId==="A");if(!arr.length){alert("グループAに音声がありません。先に音声を取り込んでください。");return;}$("playProfile").disabled=false;currentGroupId="A";await playTrack(arr[Math.floor(Math.random()*arr.length)].id,true);}
+async function nextRandom(){let p=Number($("playProfile").value||0),row=profiles[p][currentGroupId];if(!row||!Object.keys(row).length){isRunning=false;$("playState").textContent="停止（遷移先なし）";return;}let r=Math.random()*100,sum=0,next=Object.keys(row).find(d=>(sum+=row[d])>r)||Object.keys(row).at(-1);if(next==="b"&&currentGroupId==="b"){isRunning=false;return;}let arr=tracks.filter(t=>t.groupId===next);if(!arr.length){isRunning=false;$("playState").textContent="停止（"+groupLabel(next)+"に音声なし）";alert("次のグループ「"+groupLabel(next)+"」に音声がありません。音声を登録してから再開してください。");return;}currentGroupId=next;await playTrack(arr[Math.floor(Math.random()*arr.length)].id,true);}
+$("audio").addEventListener("ended",()=>{if(!isRunning)return;if(currentGroupId==="b"){isRunning=false;$("playState").textContent="完了（bで終了）";return;}nextRandom();});
+$("audio").addEventListener("timeupdate",()=>{$("progress").style.width=($("audio").duration?100*$("audio").currentTime/$("audio").duration:0)+"%";});
+$("startBtn").onclick=start;$("stopBtn").onclick=()=>{isRunning=false;$("audio").pause();$("playState").textContent="停止中";};$("nextBtn").onclick=()=>{if(isRunning)nextRandom();else playGroup(currentGroupId);};
+$("playProfile").onchange=()=>{};$("editProfile").onchange=renderProb;$("sourceGroup").onchange=renderProb;$("libraryGroup").onchange=renderTracks;
+$("saveProb").onclick=()=>{persist();$("probStatus").textContent="設定を保存しました";};$("resetProfile").onclick=()=>{if(confirm("この設定を設定1の初期値に戻しますか？")){profiles[Number($("editProfile").value)]=structuredClone(profile1);persist();renderProb();$("probStatus").textContent="初期値に戻しました";}};
+$("fileInput").onchange=()=>{$("importStatus").textContent=$("fileInput").files.length+"個のファイルを選択中";};
+$("importBtn").onclick=async()=>{let fs=[...$("fileInput").files];if(!fs.length){alert("先に音声ファイルを選択してください");return;}let g=$("importGroup").value||"A";for(const f of fs){if(!f.type.startsWith("audio/")&&!/\.(mp3|m4a|wav|aac|aiff|caf|ogg|flac)$/i.test(f.name))continue;await putTrack({name:f.name,groupId:g,blob:f,type:f.type});} $("fileInput").value="";$("importStatus").textContent=fs.length+"個のファイルを保存しました";await reload();};
+$("deleteGroupBtn").onclick=async()=>{let g=$("libraryGroup").value;if(confirm(groupLabel(g)+"の音声をすべて削除します。よろしいですか？")){await deleteGroupTracks(g);await reload();}};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("section").forEach(x=>x.classList.toggle("active",x.id===b.dataset.tab));});
+(async()=>{try{db=await openDB();await reload();if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});}catch(e){alert("このブラウザでは保存機能を利用できません。Safariで開いてください。");}})();
+</script>
+</body></html>
