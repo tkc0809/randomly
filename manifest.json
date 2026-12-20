@@ -3,7 +3,6 @@
   "short_name": "音声プレイヤー",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#10121a",
-  "theme_color": "#171923",
-  "icons": []
+  "background_color": "#f3f5f9",
+  "theme_color": "#182238"
 }
