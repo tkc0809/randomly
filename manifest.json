@@ -1,8 +1,9 @@
 {
-  "name": "ランダム音声プレイヤー",
+  "name": "音声ランダムプレイヤー",
   "short_name": "音声プレイヤー",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f3f5f9",
-  "theme_color": "#182238"
+  "theme_color": "#18233b",
+  "lang": "ja"
 }

@@ -1,43 +1,204 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172033"><link rel="manifest" href="manifest.json"><title>ランダム音声プレイヤー</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#182238;font-family:-apple-system,BlinkMacSystemFont,sans-serif}header{background:#182238;color:white;padding:16px;position:sticky;top:0}h1{font-size:19px;margin:0 0 12px}nav{display:flex;gap:6px;overflow:auto}nav button{padding:8px 12px;border-radius:20px;border:1px solid #66718a;background:#2b3852;color:white;white-space:nowrap}nav .on{background:white;color:#182238}main{max-width:760px;margin:auto;padding:12px}.panel{background:white;border:1px solid #dce2eb;border-radius:13px;padding:14px;margin-bottom:12px}h2{font-size:17px;margin:0 0 10px}p,.help{font-size:13px;line-height:1.5;color:#68748a}button,input,select{font:inherit}input[type=text],input[type=number],select{width:100%;padding:10px;border:1px solid #cbd3df;border-radius:8px;background:white}input[type=file]{width:100%;padding:10px 0}label{display:block;font-size:13px;color:#68748a;margin:8px 0 5px}.primary{background:#365ee8;color:white;border:0;border-radius:9px;padding:11px 14px;font-weight:600}.secondary{background:#eef1f6;border:1px solid #dce2eb;border-radius:9px;padding:9px 12px}.danger{background:#fff0f1;color:#b22d43;border:1px solid #f0cbd1;border-radius:8px;padding:8px}.row{display:flex;gap:8px;align-items:center;margin:8px 0}.row>*{flex:1}.row button{flex:0 0 auto}.hidden{display:none!important}.status{padding:9px;border-radius:8px;background:#f0f3f8;font-size:13px;margin-top:9px}.bad{background:#fff0f1;color:#a52c40}.good{background:#eaf7ef;color:#176b3b}.track{padding:10px 0;border-bottom:1px solid #e4e8ef}.track:last-child{border:0}.track strong{font-size:14px;overflow-wrap:anywhere}.muted{font-size:12px;color:#68748a}.now{font-size:20px;font-weight:700;margin:10px 0}.wide{width:100%;padding:14px;font-size:16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid>div{padding:9px;border:1px solid #e0e5ed;border-radius:9px}.prob{padding:10px 0;border-bottom:1px solid #e3e7ee}.probline{display:grid;grid-template-columns:1fr 78px;gap:8px;align-items:center;margin-top:6px}.probline input[type=range]{width:100%}@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
-</style></head><body><header><h1>ランダム音声プレイヤー</h1><nav><button class="on" data-tab="play">再生</button><button data-tab="audio">音声管理</button><button data-tab="names">フォルダ・設定名</button><button data-tab="prob">確率設定</button></nav></header><main>
-<section id="play"><div class="panel"><h2>ランダム再生</h2><label>使用する設定</label><select id="playProf"></select><div class="now" id="nowGroup">未再生</div><div id="nowTrack" class="muted">音声を選択してください</div><audio id="audio" controls style="width:100%;margin:12px 0"></audio><button class="primary wide" id="start">「設定」から再生開始</button><div class="row"><button class="secondary" id="stop">停止</button><button class="secondary" id="manual">選択フォルダを再生</button></div><label>手動再生フォルダ</label><select id="manualGroup"></select><div id="playMsg" class="status">再生を開始できます。</div></div><div class="panel"><p>音声終了時に設定された確率で次のフォルダへ移動します。同じ音声が再び選ばれることもあります。「終了」は再生後に停止、「失敗」は自動遷移しません。</p></div></section>
-<section id="audioTab" class="hidden"><div class="panel"><h2>音声を一括取り込み</h2><p>複数の音声をまとめて選択できます。取り込み後は「未振り分け」に入るので、下の一覧で保存先を選んでください。</p><input id="files" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple><button class="primary" id="import">選択した音声を一括取り込み</button><div id="importMsg" class="status">未選択です。</div></div><div class="panel"><h2>音声の振り分け</h2><label>表示対象</label><select id="filter"></select><div id="tracks"></div></div></section>
-<section id="names" class="hidden"><div class="panel"><h2>設定名</h2><div id="profNames"></div><button class="primary" id="saveProfNames">設定名を保存</button><div id="pnMsg" class="status"></div></div><div class="panel"><h2>フォルダ名</h2><p>指定された29個の名前を初期設定しています。必要なら後から変更できます。</p><div id="groupNames" class="grid"></div><button class="primary" id="saveGroupNames" style="margin-top:10px">フォルダ名を保存</button><div id="gnMsg" class="status"></div></div></section>
-<section id="prob" class="hidden"><div class="panel"><h2>確率設定</h2><label>編集する設定</label><select id="editProf"></select><p>編集中は合計100%でなくても変更できます。保存時のみ、すべての遷移行が100%であることを確認します。保存できなくても編集内容は残ります。</p><div id="editor"></div><div id="probMsg" class="status"></div><button class="primary" id="saveProb" style="margin-top:10px">確率を保存</button></div></section>
-</main><script>
-const ids='ABCDEFGHIJKLMNOPQRSTUVWXYZabc'.split('');
-const defaults=['設定','導入','勃起','初回①','初回②','初回③','初回④','カウント①','カウント②','カウント③','カウント④','止め①','止め②','止め③','止め④','射①','射②','射③','射④','追込①','追込②','追込③','追込④','次回①','次回②','次回③','次回④','終了','失敗'];
-const $=x=>document.getElementById(x), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let names={},pnames=['設定1','設定2','設定3','設定4','設定5'],profiles=[],db,items=[],running=false,cur=null,url=null,active=0;
-function base(){return {A:{B:100},B:{C:100},C:{D:25,E:25,F:25,G:25},D:{H:100},E:{I:100},F:{J:100},G:{K:100},H:{L:45,P:50,T:5},L:{H:76,Y:8,Z:8,a:8},P:{b:100},T:{L:50,P:50},I:{M:45,Q:50,U:5},M:{I:76,X:8,Z:8,a:8},Q:{b:100},U:{M:50,Q:50},J:{N:45,R:50,V:5},N:{J:76,X:8,Y:8,a:8},R:{b:100},V:{N:50,R:50},K:{O:45,S:50,W:5},O:{K:76,X:8,Y:8,Z:8},S:{b:100},W:{O:50,S:50},X:{H:100},Y:{I:100},Z:{J:100},a:{K:100}}}
-function clone(x){return JSON.parse(JSON.stringify(x))}
-function init(){try{profiles=JSON.parse(localStorage.profilesV3)}catch{}if(!Array.isArray(profiles)||profiles.length!==5)profiles=Array.from({length:5},()=>clone(base()));try{pnames=JSON.parse(localStorage.pnamesV3)||pnames}catch{}try{names=JSON.parse(localStorage.namesV3)||{}}catch{}ids.forEach((id,i)=>{if(!names[id])names[id]=defaults[i]})}
-function label(id){return id==='unassigned'?'未振り分け':names[id]||id}
-function persist(){localStorage.profilesV3=JSON.stringify(profiles)}
-function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open('audio-batch-v3',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-function getAll(){return new Promise((ok,no)=>{let r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
-function put(t){return new Promise((ok,no)=>{let r=db.transaction('audio','readwrite').objectStore('audio').put(t);r.onsuccess=ok;r.onerror=()=>no(r.error)})}
-function del(id){return new Promise(ok=>{let r=db.transaction('audio','readwrite').objectStore('audio').delete(id);r.onsuccess=ok})}
-function fmt(n){return n>1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(1)+' KB'}
-function options(){let opts=ids.map(id=>`<option value="${id}">${esc(label(id))} (${id})</option>`).join('');$('manualGroup').innerHTML=opts;$('filter').innerHTML='<option value="all">すべて</option><option value="unassigned">未振り分け</option>'+opts;$('playProf').innerHTML=pnames.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');$('editProf').innerHTML=$('playProf').innerHTML}
-async function refresh(){items=await getAll();renderTracks()}
-function renderTracks(){let f=$('filter').value||'all',a=items.filter(x=>f==='all'||(f==='unassigned'?!x.g:x.g===f));$('tracks').innerHTML=a.length?a.map(t=>`<div class="track"><strong>${esc(t.n)}</strong><div class="muted">${fmt(t.s)} ・ ${esc(label(t.g||'unassigned'))}</div><div class="row"><select data-g="${t.id}"><option value="">未振り分け</option>${ids.map(id=>`<option value="${id}" ${t.g===id?'selected':''}>${esc(label(id))}</option>`).join('')}</select><button class="danger" data-d="${t.id}">削除</button></div></div>`).join(''):'<p>該当する音声はありません。</p>';$('tracks').querySelectorAll('[data-g]').forEach(s=>s.onchange=async()=>{let t=items.find(x=>x.id==s.dataset.g);t.g=s.value||null;await put(t);await refresh()});$('tracks').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(confirm('この音声を削除しますか？')){await del(Number(b.dataset.d));await refresh()}})}
-function renderNames(){$('profNames').innerHTML=pnames.map((n,i)=>`<label>設定${i+1}</label><input data-pn="${i}" value="${esc(n)}" maxlength="30">`).join('');$('groupNames').innerHTML=ids.map((id,i)=>`<div><b>${id} ・ ${defaults[i]}</b><input data-gn="${id}" value="${esc(label(id))}" maxlength="30"></div>`).join('')}
-function total(o){return Object.values(o).reduce((a,b)=>a+Number(b),0)}
-function renderEditor(){let pi=Number($('editProf').value||0),p=profiles[pi];$('editor').innerHTML=Object.entries(p).map(([from,ds])=>`<div class="prob"><b>${esc(label(from))}（${from}）</b>${Object.entries(ds).map(([to,v])=>`<div class="probline"><div><div>${esc(label(to))} (${to}) : <b id="v_${from}_${to}">${v}%</b></div><input type="range" min="0" max="100" value="${v}" data-r="${from}|${to}"></div><input type="number" min="0" max="100" value="${v}" data-n="${from}|${to}"></div>`).join('')}<div class="muted" id="sum_${from}">合計 ${total(ds)}%</div></div>`).join('');$('editor').querySelectorAll('[data-r]').forEach(x=>x.oninput=()=>changeProb(x.dataset.r,x.value,pi));$('editor').querySelectorAll('[data-n]').forEach(x=>x.oninput=()=>changeProb(x.dataset.n,x.value,pi));probStatus(pi)}
-function changeProb(k,v,pi){let [f,t]=k.split('|'),n=Math.max(0,Math.min(100,Math.round(Number(v))));if(!Number.isFinite(n))return;profiles[pi][f][t]=n;$('editor').querySelectorAll(`[data-r="${f}|${t}"],[data-n="${f}|${t}"]`).forEach(x=>x.value=n);$('v_'+f+'_'+t).textContent=n+'%';$('sum_'+f).textContent='合計 '+total(profiles[pi][f])+'%';probStatus(pi)}
-function probStatus(pi){let bad=Object.entries(profiles[pi]).filter(([f,o])=>total(o)!==100);$('probMsg').className='status '+(bad.length?'bad':'good');$('probMsg').textContent=bad.length?`${bad.length}行が100%ではありません。編集中の変更は保持されています。`:'すべての行が100%です。保存できます。'}
-async function playGroup(g){let a=items.filter(x=>x.g===g);if(!a.length){running=false;$('playMsg').className='status bad';$('playMsg').textContent=`${label(g)} に音声がありません。音声管理で振り分けてください。`;return}let t=a[Math.floor(Math.random()*a.length)];if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(t.blob);cur=g;$('nowGroup').textContent=label(g);$('nowTrack').textContent=t.n;$('audio').src=url;try{await $('audio').play()}catch{$('playMsg').textContent='再生ボタンを押してください。'}}
-function choose(o){let es=Object.entries(o||{}).filter(x=>x[1]>0),s=es.reduce((a,x)=>a+x[1],0);if(!s)return null;let n=Math.random()*s;for(let [k,v] of es){n-=v;if(n<0)return k}return es.at(-1)[0]}
-$('audio').onended=async()=>{if(!running)return;if(cur==='b'){running=false;$('playMsg').textContent='終了しました。自動再生を停止しました。';return}let next=choose(profiles[active][cur]);if(!next){running=false;$('playMsg').textContent='次の遷移先がありません。';return}await playGroup(next)};
-$('start').onclick=async()=>{active=Number($('playProf').value);running=true;await playGroup('A')};$('stop').onclick=()=>{running=false;$('audio').pause();$('playMsg').textContent='停止しました。'};$('manual').onclick=async()=>{running=false;$('audio').pause();await playGroup($('manualGroup').value)};
-$('import').onclick=async()=>{let fs=[...$('files').files];if(!fs.length){$('importMsg').textContent='音声ファイルを選択してください。';return}$('import').disabled=true;try{for(let f of fs)await put({n:f.name,s:f.size,blob:f,g:null});await refresh();$('importMsg').className='status good';$('importMsg').textContent=fs.length+'件を未振り分けに取り込みました。';$('files').value=''}catch(e){$('importMsg').className='status bad';$('importMsg').textContent='取り込みに失敗しました。端末の空き容量を確認してください。'}$('import').disabled=false};
-$('filter').onchange=renderTracks;$('editProf').onchange=renderEditor;
-$('saveProb').onclick=()=>{let pi=Number($('editProf').value),bad=Object.entries(profiles[pi]).filter(([f,o])=>total(o)!==100);if(bad.length){$('probMsg').className='status bad';$('probMsg').textContent='保存不可：'+bad.map(x=>label(x[0])).join('、')+' の合計が100%ではありません。編集内容は残っています。'}else{persist();$('probMsg').className='status good';$('probMsg').textContent='確率を保存しました。'}};
-$('saveProfNames').onclick=()=>{document.querySelectorAll('[data-pn]').forEach(x=>pnames[Number(x.dataset.pn)]=x.value.trim()||'設定'+(Number(x.dataset.pn)+1));localStorage.pnamesV3=JSON.stringify(pnames);options();renderNames();$('pnMsg').textContent='設定名を保存しました。'};
-$('saveGroupNames').onclick=()=>{document.querySelectorAll('[data-gn]').forEach(x=>names[x.dataset.gn]=x.value.trim()||defaults[ids.indexOf(x.dataset.gn)]);localStorage.namesV3=JSON.stringify(names);options();renderNames();renderTracks();$('gnMsg').textContent='フォルダ名を保存しました。'};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));['play','audioTab','names','prob'].forEach((id,i)=>$(id).classList.toggle('hidden',i!==['play','audio','names','prob'].indexOf(b.dataset.tab)));if(b.dataset.tab==='prob')renderEditor();if(b.dataset.tab==='audio')renderTracks()});
-async function boot(){init();persist();localStorage.pnamesV3=JSON.stringify(pnames);localStorage.namesV3=JSON.stringify(names);options();renderNames();db=await openDB();await refresh();$('editProf').value='0';if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{})}
-boot().catch(e=>{$('playMsg').className='status bad';$('playMsg').textContent='保存領域を開けません。Safariで再度開いてください。'});
-</script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18233b">
+<link rel="manifest" href="manifest.json">
+<title>音声ランダムプレイヤー</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18233b;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0;padding:0 0 30px}header{background:#18233b;color:white;padding:18px 16px 14px;position:sticky;top:0;z-index:3}
+h1{font-size:19px;margin:0 0 12px}.tabs{display:flex;gap:7px;overflow:auto}.tabs button{white-space:nowrap;border:1px solid #71809e;background:transparent;color:white;border-radius:20px;padding:8px 13px}
+.tabs button.active{background:white;color:#18233b;border-color:white}
+main{max-width:760px;margin:auto;padding:14px}.panel{display:none}.panel.active{display:block}
+.card{background:white;border-radius:14px;padding:15px;margin-bottom:13px;box-shadow:0 2px 10px #17233b0c}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:14px 0 8px}
+button,select,input{font:inherit}button.primary{background:#2457c5;color:white;border:0;border-radius:10px;padding:11px 14px;font-weight:600}
+button.secondary{background:#edf1f8;color:#24334f;border:0;border-radius:10px;padding:10px 12px}
+button.danger{background:#fff0f0;color:#a52a2a;border:0;border-radius:10px;padding:9px 11px}
+button:disabled{opacity:.45}
+select,input[type=text],input[type=number]{border:1px solid #ccd3df;border-radius:9px;padding:9px;background:white;max-width:100%}
+input[type=range]{width:100%;accent-color:#2457c5}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row>*{min-width:0}
+.muted{color:#65718a;font-size:13px}.small{font-size:12px}
+.track{display:flex;align-items:center;gap:9px;padding:10px 2px;border-bottom:1px solid #edf0f5}
+.track:last-child{border-bottom:0}.track .fname{flex:1;overflow-wrap:anywhere;font-size:14px}
+.track .group{font-size:11px;color:#65718a;background:#f0f3f8;padding:4px 7px;border-radius:7px}
+#trackList{max-height:52vh;overflow:auto}
+.probrow{display:grid;grid-template-columns:minmax(90px,1fr) 1.4fr 65px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #edf0f5}
+.probrow input[type=number]{width:65px;padding:7px}
+.status{font-weight:600;margin:8px 0}.ok{color:#16804a}.bad{color:#b42318}
+audio{width:100%;margin:12px 0}
+label{font-size:14px}.field{display:flex;flex-direction:column;gap:6px;margin:9px 0}
+@media(max-width:430px){.probrow{grid-template-columns:85px 1fr 60px;gap:5px}.probrow input[type=number]{width:60px}}
+</style>
+</head>
+<body>
+<header><h1>音声ランダムプレイヤー</h1><nav class="tabs">
+<button class="active" data-tab="play">再生</button><button data-tab="organize">音声整理</button><button data-tab="prob">確率設定</button><button data-tab="groups">グループ名</button>
+</nav></header>
+<main>
+<section id="play" class="panel active">
+<div class="card"><h2>再生設定</h2>
+<div class="field"><label>確率プロフィール</label><select id="playProfile"></select></div>
+<div class="row"><button class="primary" id="startBtn">最初から再生</button><button class="secondary" id="stopBtn">停止</button></div>
+<div class="muted" id="playStatus">開始グループ「設定」から再生します。</div>
+<audio id="player" controls playsinline></audio>
+<div class="muted" id="nowPlaying">再生中の音声：なし</div>
+</div>
+<div class="card"><h2>登録状況</h2><div id="countSummary" class="muted"></div></div>
+</section>
+
+<section id="organize" class="panel">
+<div class="card"><h2>音声を一括取り込み</h2>
+<p class="muted">iPhoneの「ファイル」から音声を複数選択できます。取り込んだ音声は、まず「未振り分け」に入ります。</p>
+<input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac,.ogg" multiple>
+<div id="importStatus" class="muted"></div>
+</div>
+<div class="card"><h2>音声の振り分け</h2>
+<div class="field"><label>表示対象</label><select id="filterGroup"></select></div>
+<div class="field"><label>移動先グループ</label><select id="targetGroup"></select></div>
+<div class="row"><button class="secondary" id="selectAll">表示中をすべて選択</button><button class="secondary" id="clearSelect">選択解除</button></div>
+<p class="muted" id="selectionInfo">0件選択中</p>
+<button class="primary" id="moveBtn">選択した音声を一括移動</button>
+<div id="trackList"></div>
+</div>
+</section>
+
+<section id="prob" class="panel">
+<div class="card"><h2>確率プロフィール</h2>
+<div class="field"><label>編集するプロフィール</label><select id="editProfile"></select></div>
+<div class="field"><label>プロフィール名</label><input id="profileName" type="text" maxlength="30"></div>
+<button class="secondary" id="saveProfileName">プロフィール名を保存</button>
+</div>
+<div class="card"><h2>遷移確率</h2>
+<div class="field"><label>変更する出発グループ</label><select id="sourceGroup"></select></div>
+<div id="probRows"></div>
+<div id="probSum" class="status"></div>
+<p class="muted">数値は個別に変更できます。編集中は合計100%でなくても構いません。プロフィール保存時に、すべての遷移行が100%か検証します。</p>
+<button class="primary" id="saveProb">このプロフィールの確率を保存</button>
+<div id="probMessage" class="muted"></div>
+</div>
+</section>
+
+<section id="groups" class="panel">
+<div class="card"><h2>グループ名の編集</h2><p class="muted">グループの内部IDと再生ルートは変わらず、表示名だけ変更されます。</p>
+<div id="groupNames"></div><button class="primary" id="saveGroupNames">グループ名を保存</button><div id="groupMessage" class="muted"></div>
+</div>
+</section>
+</main>
+<script>
+const IDS=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','a','b','c'];
+const DEFAULT_NAMES=['設定','導入','勃起','初回①','初回②','初回③','初回④','カウント①','カウント②','カウント③','カウント④','止め①','止め②','止め③','止め④','射①','射②','射③','射④','追込①','追込②','追込③','追込④','次回①','次回②','次回③','次回④','終了','失敗'];
+const DB_NAME='audio-batch-v4', STORE='audio';
+const collator=new Intl.Collator('ja',{numeric:true,sensitivity:'base'});
+let db, tracks=[], selected=new Set(), names={}, profiles=[], profileNames=['設定1','設定2','設定3','設定4','設定5'];
+const $=id=>document.getElementById(id);
+function route(){
+ const r={}; const add=(a,vals)=>r[a]=Object.fromEntries(vals);
+ add('A',[['B',100]]);add('B',[['C',100]]);add('C',[['D',25],['E',25],['F',25],['G',25]]);
+ add('D',[['H',100]]);add('E',[['I',100]]);add('F',[['J',100]]);add('G',[['K',100]]);
+ add('H',[['L',45],['P',50],['T',5]]);add('L',[['H',76],['Y',8],['Z',8],['a',8]]);add('P',[['b',100]]);add('T',[['L',50],['P',50]]);
+ add('I',[['M',45],['Q',50],['U',5]]);add('M',[['I',76],['X',8],['Z',8],['a',8]]);add('Q',[['b',100]]);add('U',[['M',50],['Q',50]]);
+ add('J',[['N',45],['R',50],['V',5]]);add('N',[['J',76],['X',8],['Y',8],['a',8]]);add('R',[['b',100]]);add('V',[['N',50],['R',50]]);
+ add('K',[['O',45],['S',50],['W',5]]);add('O',[['K',76],['X',8],['Y',8],['Z',8]]);add('S',[['b',100]]);add('W',[['O',50],['S',50]]);
+ add('X',[['H',100]]);add('Y',[['I',100]]);add('Z',[['J',100]]);add('a',[['K',100]]);
+ return r;
+}
+const defaultRoute=route();
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function tx(mode='readonly'){return db.transaction(STORE,mode).objectStore(STORE)}
+function getAll(){return new Promise((resolve,reject)=>{let q=tx().getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)})}
+function saveTrack(t){return new Promise((resolve,reject)=>{let q=tx('readwrite').put(t);q.onsuccess=resolve;q.onerror=()=>reject(q.error)})}
+function deleteTrack(id){return new Promise((resolve,reject)=>{let q=tx('readwrite').delete(id);q.onsuccess=resolve;q.onerror=()=>reject(q.error)})}
+function groupName(id){return names[id]||DEFAULT_NAMES[IDS.indexOf(id)]||id}
+function sortTracks(a){return a.sort((x,y)=>collator.compare(x.name,y.name)||x.id-y.id)}
+function makeSelect(el,items,includeAll=false){el.innerHTML='';items.forEach(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;el.append(o)})}
+function groupOptions(){return IDS.map(id=>[id,groupName(id)])}
+function refreshSelects(){
+ makeSelect($('playProfile'),profiles.map((p,i)=>[String(i),profileNames[i]]));
+ makeSelect($('editProfile'),profiles.map((p,i)=>[String(i),profileNames[i]]));
+ makeSelect($('sourceGroup'),Object.keys(defaultRoute).map(id=>[id,groupName(id)]));
+ makeSelect($('targetGroup'),groupOptions());
+ makeSelect($('filterGroup'),[['unassigned','未振り分け'],['all','すべて'],...groupOptions()]);
+}
+function renderCounts(){
+ const counts={};IDS.forEach(x=>counts[x]=0);let un=0;
+ tracks.forEach(t=>t.group?counts[t.group]++:un++);
+ $('countSummary').textContent=`音声 ${tracks.length}件 ／ 未振り分け ${un}件 ／ `+IDS.filter(x=>counts[x]).map(x=>`${groupName(x)} ${counts[x]}件`).join('・');
+}
+function renderTracks(){
+ const filter=$('filterGroup').value||'unassigned';
+ let list=tracks.filter(t=>filter==='all'||(filter==='unassigned'?!t.group:t.group===filter));sortTracks(list);
+ $('trackList').innerHTML='';
+ list.forEach(t=>{
+  const row=document.createElement('div');row.className='track';
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=selected.has(t.id);cb.addEventListener('change',()=>{cb.checked?selected.add(t.id):selected.delete(t.id);selectionInfo()});
+  const nm=document.createElement('div');nm.className='fname';nm.textContent=t.name;
+  const gp=document.createElement('span');gp.className='group';gp.textContent=t.group?groupName(t.group):'未振り分け';
+  const del=document.createElement('button');del.className='danger';del.textContent='削除';del.addEventListener('click',async()=>{if(confirm(`「${t.name}」を削除しますか？`)){await deleteTrack(t.id);selected.delete(t.id);await reload()}});
+  row.append(cb,nm,gp,del);$('trackList').append(row);
+ });
+ selectionInfo();
+}
+function selectionInfo(){$('selectionInfo').textContent=`${selected.size}件選択中`;$('moveBtn').disabled=selected.size===0}
+async function reload(){tracks=await getAll();renderTracks();renderCounts()}
+function initProfiles(){
+ const saved=localStorage.getItem('profilesV4');
+ profiles=saved?JSON.parse(saved):Array.from({length:5},()=>JSON.parse(JSON.stringify(defaultRoute)));
+ const pn=localStorage.getItem('pnamesV4');if(pn)profileNames=JSON.parse(pn);
+ const gn=localStorage.getItem('namesV4');names=gn?JSON.parse(gn):Object.fromEntries(IDS.map((id,i)=>[id,DEFAULT_NAMES[i]]));
+}
+function saveProfiles(){localStorage.setItem('profilesV4',JSON.stringify(profiles));localStorage.setItem('pnamesV4',JSON.stringify(profileNames))}
+function loadProfileEditor(){const i=+$('editProfile').value;$('profileName').value=profileNames[i];renderProbRows()}
+function renderProbRows(){
+ const i=+$('editProfile').value,src=$('sourceGroup').value,values=profiles[i][src]||{};
+ $('probRows').innerHTML='';
+ Object.entries(values).forEach(([dest,val])=>{
+  const row=document.createElement('div');row.className='probrow';
+  const lab=document.createElement('label');lab.textContent=groupName(dest);
+  const range=document.createElement('input');range.type='range';range.min=0;range.max=100;range.step=1;range.value=val;
+  const num=document.createElement('input');num.type='number';num.min=0;num.max=100;num.step=1;num.value=val;
+  const update=v=>{const n=Math.max(0,Math.min(100,Number(v)||0));range.value=n;num.value=n;profiles[i][src][dest]=n;updateSum()};
+  range.addEventListener('input',()=>update(range.value));num.addEventListener('input',()=>{if(num.value!=='')update(num.value)});
+  row.append(lab,range,num);$('probRows').append(row);
+ });updateSum();
+}
+function updateSum(){const vals=Object.values(profiles[+$('editProfile').value][$('sourceGroup').value]||{});const sum=vals.reduce((a,b)=>a+Number(b),0);$('probSum').textContent=`この行の合計：${sum}%`;$('probSum').className='status '+(sum===100?'ok':'bad')}
+function renderGroupNames(){ $('groupNames').innerHTML='';IDS.forEach(id=>{let f=document.createElement('div');f.className='field';let l=document.createElement('label');l.textContent=`${id}（現在：${groupName(id)}）`;let inp=document.createElement('input');inp.type='text';inp.maxLength=24;inp.value=groupName(id);inp.dataset.group=id;f.append(l,inp);$('groupNames').append(f)})}
+function weightedNext(src,profile){const obj=profile[src];if(!obj)return null;const entries=Object.entries(obj),n=Math.random()*100;let s=0;for(const [id,p] of entries){s+=Number(p);if(n<s)return id}return entries.length?entries[entries.length-1][0]:null}
+let currentUrl=null,currentGroup=null,playQueueToken=0;
+function chooseTrack(g){const a=sortTracks(tracks.filter(t=>t.group===g));return a.length?a[Math.floor(Math.random()*a.length)]:null}
+async function playGroup(g,token){
+ if(token!==playQueueToken)return;
+ const t=chooseTrack(g);
+ if(!t){$('playStatus').textContent=`「${groupName(g)}」に音声がありません。再生を停止しました。`;return}
+ currentGroup=g;if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=URL.createObjectURL(t.blob);$('player').src=currentUrl;$('nowPlaying').textContent=`再生中：${t.name}（${groupName(g)}）`;$('playStatus').textContent=`次のグループ：${groupName(g)}`;
+ try{await $('player').play()}catch(e){$('playStatus').textContent='再生ボタンを押して再開してください。'}
+}
+$('player').addEventListener('ended',()=>{const token=playQueueToken;if(currentGroup==='b'){ $('playStatus').textContent='終了しました。';return}const next=weightedNext(currentGroup,profiles[+$('playProfile').value]);if(next)playGroup(next,token);else $('playStatus').textContent='次の遷移先がありません。停止しました。'});
+$('startBtn').addEventListener('click',()=>{playQueueToken++;playGroup('A',playQueueToken)});
+$('stopBtn').addEventListener('click',()=>{playQueueToken++;$('player').pause();$('player').removeAttribute('src');$('player').load();$('nowPlaying').textContent='再生中の音声：なし';$('playStatus').textContent='停止しました。';if(currentUrl)URL.revokeObjectURL(currentUrl);currentUrl=null});
+$('fileInput').addEventListener('change',async e=>{
+ const files=[...e.target.files].filter(f=>f.type.startsWith('audio/')||/\.(mp3|m4a|wav|aac|flac|ogg)$/i.test(f.name));
+ let n=0;for(const f of files){await saveTrack({name:f.name,blob:f,group:null,added:Date.now()});n++}
+ $('importStatus').textContent=`${n}件を未振り分けに取り込みました。`;e.target.value='';await reload();
+});
+$('filterGroup').addEventListener('change',renderTracks);
+$('selectAll').addEventListener('click',()=>{const f=$('filterGroup').value;tracks.filter(t=>f==='all'||(f==='unassigned'?!t.group:t.group===f)).forEach(t=>selected.add(t.id));renderTracks()});
+$('clearSelect').addEventListener('click',()=>{selected.clear();renderTracks()});
+$('moveBtn').addEventListener('click',async()=>{const dest=$('targetGroup').value;for(const t of tracks.filter(t=>selected.has(t.id))){t.group=dest;await saveTrack(t)}selected.clear();await reload();$('importStatus').textContent=`選択した音声を「${groupName(dest)}」へ移動しました。`});
+$('editProfile').addEventListener('change',loadProfileEditor);$('sourceGroup').addEventListener('change',renderProbRows);
+$('saveProfileName').addEventListener('click',()=>{const i=+$('editProfile').value;profileNames[i]=$('profileName').value.trim()||`設定${i+1}`;saveProfiles();refreshSelects();$('editProfile').value=String(i);$('playProfile').value=String(i);$('probMessage').textContent='プロフィール名を保存しました。'});
+$('saveProb').addEventListener('click',()=>{
+ const i=+$('editProfile').value;let errors=[];
+ Object.entries(profiles[i]).forEach(([src,obj])=>{const sum=Object.values(obj).reduce((a,b)=>a+Number(b),0);if(sum!==100)errors.push(`${groupName(src)}：${sum}%`)});
+ if(errors.length){$('probMessage').textContent='保存できません。合計が100%でない行：'+errors.join('、');$('probMessage').className='bad';return}
+ saveProfiles();$('probMessage').textContent='確率を保存しました。';$('probMessage').className='ok';
+});
+$('saveGroupNames').addEventListener('click',()=>{document.querySelectorAll('#groupNames input').forEach(inp=>{names[inp.dataset.group]=inp.value.trim()||DEFAULT_NAMES[IDS.indexOf(inp.dataset.group)]});localStorage.setItem('namesV4',JSON.stringify(names));refreshSelects();renderGroupNames();renderTracks();renderCounts();$('groupMessage').textContent='グループ名を保存しました。'});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
+(async()=>{db=await openDB();initProfiles();refreshSelects();renderGroupNames();loadProfileEditor();await reload();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});})();
+</script>
+</body></html>
